@@ -1,0 +1,189 @@
+{%- assign current_product = all_products[section.settings.featured_product] -%}
+
+<section class="custom-swatches-section" style="padding: 60px 20px; background-color: {{ section.settings.bg_color }}; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+  <div style="max-width: 900px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 32px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
+
+    {%- if current_product != blank -%}
+      {%- assign current_variant = current_product.selected_or_first_available_variant -%}
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 36px; align-items: start;">
+        
+        {%- comment -%} PRODUCT IMAGE CONTAINER {%- endcomment -%}
+        <div style="aspect-ratio: 1 / 1; border-radius: 8px; overflow: hidden; background: #f8fafc; border: 1px solid #f1f5f9;">
+          <img 
+            id="ProductFeaturedImage-{{ section.id }}"
+            src="{{ current_variant.featured_image | default: current_product.featured_image | image_url: width: 700 }}" 
+            alt="{{ current_product.title | escape }}"
+            style="width: 100%; height: 100%; object-fit: cover;"
+          >
+        </div>
+
+        {%- comment -%} PRODUCT INFO & SWATCH FORM {%- endcomment -%}
+        <div id="ProductFormContainer-{{ section.id }}">
+          <span style="font-size: 13px; font-weight: 600; text-transform: uppercase; color: #64748b;">
+            {{ current_product.vendor }}
+          </span>
+          <h2 style="font-size: 24px; font-weight: 700; color: #0f172a; margin: 6px 0 12px;">
+            {{ current_product.title }}
+          </h2>
+{%- if current_product.metafields.custom.material_specs != blank -%}
+  <div style="display: inline-flex; align-items: center; gap: 6px; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 4px 10px; border-radius: 9999px; margin-bottom: 16px;">
+    <span style="width: 6px; height: 6px; border-radius: 50%; background: #059669;"></span>
+    <span style="font-size: 12px; font-weight: 600; color: #065f46;">
+      {{ current_product.metafields.custom.material_specs }}
+    </span>
+  </div>
+{%- endif -%}
+          <div style="margin-bottom: 24px;">
+            <span id="ProductPrice-{{ section.id }}" style="font-size: 20px; font-weight: 700; color: #0f172a;">
+              {{ current_variant.price | money }}
+            </span>
+          </div>
+
+          {%- form 'product', current_product, id: 'dynamic-product-form' -%}
+            <input type="hidden" name="id" id="VariantId-{{ section.id }}" value="{{ current_variant.id }}">
+
+            {%- unless current_product.has_only_default_variant -%}
+              {%- for option in current_product.options_with_values -%}
+                <div style="margin-bottom: 20px;">
+                  <label style="display: block; font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 8px; text-transform: capitalize;">
+                    {{ option.name }}: <span id="OptionLabel-{{ section.id }}-{{ forloop.index0 }}" style="font-weight: 400; color: #64748b;">{{ option.selected_value }}</span>
+                  </label>
+
+                  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    {%- for value in option.values -%}
+                      <button 
+                        type="button"
+                        class="swatch-btn-{{ section.id }}"
+                        data-option-index="{{ forloop.parentloop.index0 }}"
+                        data-value="{{ value | escape }}"
+                        style="padding: 8px 16px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; border: 2px solid {% if option.selected_value == value %}#0f172a{% else %}#e2e8f0{% endif %}; background: {% if option.selected_value == value %}#0f172a{% else %}#ffffff{% endif %}; color: {% if option.selected_value == value %}#ffffff{% else %}#0f172a{% endif %};"
+                      >
+                        {{ value }}
+                      </button>
+                    {%- endfor -%}
+                  </div>
+                </div>
+              {%- endfor -%}
+            {%- endunless -%}
+
+            <button 
+              type="submit" 
+              name="add" 
+              id="AddToCartBtn-{{ section.id }}"
+              {% unless current_variant.available %}disabled{% endunless %}
+              style="width: 100%; margin-top: 12px; padding: 14px; border-radius: 6px; font-weight: 700; font-size: 14px; cursor: pointer; border: none; background-color: {% if current_variant.available %}#0f172a{% else %}#cbd5e1{% endif %}; color: #ffffff;"
+            >
+              {% if current_variant.available %}Add to Cart{% else %}Sold Out{% endif %}
+            </button>
+          {%- endform -%}
+
+        </div>
+
+      </div>
+
+      {%- comment -%} JSON VARIANT DATA & SCRIPT {%- endcomment -%}
+      <script id="ProductVariants-{{ section.id }}" type="application/json">
+        {{ current_product.variants | json }}
+      </script>
+
+      <script>
+        (function() {
+          const sectionId = "{{ section.id }}";
+          const variantsData = JSON.parse(document.getElementById(`ProductVariants-${sectionId}`).textContent);
+          const swatchButtons = document.querySelectorAll(`.swatch-btn-${sectionId}`);
+          const variantInput = document.getElementById(`VariantId-${sectionId}`);
+          const priceDisplay = document.getElementById(`ProductPrice-${sectionId}`);
+          const addToCartBtn = document.getElementById(`AddToCartBtn-${sectionId}`);
+          const featuredImg = document.getElementById(`ProductFeaturedImage-${sectionId}`);
+
+          let currentOptions = [];
+          swatchButtons.forEach(btn => {
+            const idx = parseInt(btn.dataset.optionIndex);
+            if (btn.style.backgroundColor === 'rgb(15, 23, 42)' || btn.style.backgroundColor === '#0f172a') {
+              currentOptions[idx] = btn.dataset.value;
+            }
+          });
+
+          swatchButtons.forEach(button => {
+            button.addEventListener('click', function(e) {
+              e.preventDefault();
+              const optionIndex = parseInt(this.dataset.optionIndex);
+              const selectedValue = this.dataset.value;
+
+              currentOptions[optionIndex] = selectedValue;
+
+              // Update swatch styles within this option row
+              document.querySelectorAll(`.swatch-btn-${sectionId}[data-option-index="${optionIndex}"]`).forEach(b => {
+                b.style.border = '2px solid #e2e8f0';
+                b.style.background = '#ffffff';
+                b.style.color = '#0f172a';
+              });
+              this.style.border = '2px solid #0f172a';
+              this.style.background = '#0f172a';
+              this.style.color = '#ffffff';
+
+              // Update label text
+              const labelElem = document.getElementById(`OptionLabel-${sectionId}-${optionIndex}`);
+              if (labelElem) labelElem.textContent = selectedValue;
+
+              // Find matching variant
+              const matchedVariant = variantsData.find(variant => {
+                return variant.options.every((opt, idx) => opt === currentOptions[idx]);
+              });
+
+              if (matchedVariant) {
+                variantInput.value = matchedVariant.id;
+                priceDisplay.textContent = `$${(matchedVariant.price / 100).toFixed(2)}`;
+
+                if (matchedVariant.featured_image && matchedVariant.featured_image.src) {
+                  featuredImg.src = matchedVariant.featured_image.src;
+                }
+
+                if (matchedVariant.available) {
+                  addToCartBtn.disabled = false;
+                  addToCartBtn.textContent = 'Add to Cart';
+                  addToCartBtn.style.backgroundColor = '#0f172a';
+                } else {
+                  addToCartBtn.disabled = true;
+                  addToCartBtn.textContent = 'Sold Out';
+                  addToCartBtn.style.backgroundColor = '#cbd5e1';
+                }
+              }
+            });
+          });
+        })();
+      </script>
+
+    {%- else -%}
+      <div style="text-align: center; padding: 40px;">
+        <p style="font-size: 16px; font-weight: 600; color: #0f172a;">Please select a featured product with variants in the theme editor.</p>
+      </div>
+    {%- endif -%}
+
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Custom Product Swatches",
+  "settings": [
+    {
+      "type": "product",
+      "id": "featured_product",
+      "label": "Select Product"
+    },
+    {
+      "type": "color",
+      "id": "bg_color",
+      "label": "Section Background",
+      "default": "#f8fafc"
+    }
+  ],
+  "presets": [
+    {
+      "name": "Custom Product Swatches"
+    }
+  ]
+}
+{% endschema %}

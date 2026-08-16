@@ -1,0 +1,139 @@
+{%- assign selected_collection = section.settings.collection -%}
+{%- assign product_limit = section.settings.products_to_show | default: 4 -%}
+
+<section class="custom-featured-grid" style="padding: 60px 20px; background-color: {{ section.settings.bg_color }}; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+  <div style="max-width: 1200px; margin: 0 auto;">
+
+    {%- if section.settings.title != blank -%}
+      <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 32px; border-bottom: 2px solid #e2e8f0; padding-bottom: 16px;">
+        <h2 style="font-size: 26px; font-weight: 700; color: #0f172a; margin: 0;">
+          {{ section.settings.title }}
+        </h2>
+        {%- if selected_collection != blank -%}
+          <a href="{{ selected_collection.url }}" style="color: #2563eb; font-size: 14px; font-weight: 600; text-decoration: none;">
+            View all ({{ selected_collection.all_products_count }}) &rarr;
+          </a>
+        {%- endif -%}
+      </div>
+    {%- endif -%}
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px;">
+      {%- if selected_collection != blank and selected_collection.products.size > 0 -%}
+        {%- for product in selected_collection.products limit: product_limit -%}
+          <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; position: relative; transition: transform 0.2s ease, box-shadow 0.2s ease;">
+            
+            {%- comment -%} SALE BADGE {%- endcomment -%}
+            {%- if product.compare_at_price > product.price -%}
+              <span style="position: absolute; top: 12px; left: 12px; background-color: #ef4444; color: #ffffff; font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 4px; z-index: 2; text-transform: uppercase;">
+                Sale
+              </span>
+            {%- endif -%}
+
+            {%- comment -%} PRODUCT IMAGE {%- endcomment -%}
+            <a href="{{ product.url }}" style="display: block; aspect-ratio: 1 / 1; overflow: hidden; background: #f8fafc;">
+              {%- if product.featured_image != blank -%}
+                <img 
+                  src="{{ product.featured_image | image_url: width: 600 }}" 
+                  alt="{{ product.featured_image.alt | escape }}" 
+                  loading="lazy"
+                  style="width: 100%; height: 100%; object-fit: cover;"
+                >
+              {%- else -%}
+                {{ 'product-1' | placeholder_svg_tag: 'width: 100%; height: 100%; background: #f1f5f9;' }}
+              {%- endif -%}
+            </a>
+
+            {%- comment -%} PRODUCT DETAILS {%- endcomment -%}
+            <div style="padding: 16px; display: flex; flex-direction: column; flex-grow: 1;">
+              <span style="font-size: 12px; color: #64748b; font-weight: 600; text-transform: uppercase; margin-bottom: 4px;">
+                {{ product.vendor }}
+              </span>
+              <a href="{{ product.url }}" style="font-size: 15px; font-weight: 600; color: #0f172a; text-decoration: none; margin-bottom: 8px; line-height: 1.4;">
+                {{ product.title }}
+              </a>
+
+              <div style="margin-top: auto; display: flex; align-items: baseline; gap: 8px; padding-top: 12px;">
+                <span style="font-size: 16px; font-weight: 700; color: #0f172a;">
+                  {{ product.price | money }}
+                </span>
+                {%- if product.compare_at_price > product.price -%}
+                  <span style="font-size: 13px; color: #94a3b8; text-decoration: line-through;">
+                    {{ product.compare_at_price | money }}
+                  </span>
+                {%- endif -%}
+              </div>
+              {%- comment -%} QUICK ADD BUTTON {%- endcomment -%}
+<div style="margin-top: 14px;">
+  {%- form 'product', product -%}
+    <input type="hidden" name="id" value="{{ product.selected_or_first_available_variant.id }}">
+    <button 
+      type="submit" 
+      name="add" 
+      {% unless product.available %}disabled{% endunless %}
+      style="width: 100%; padding: 10px; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer; border: none; transition: background 0.2s ease; background-color: {% if product.available %}#0f172a{% else %}#cbd5e1{% endif %}; color: #ffffff;"
+    >
+      {% if product.available %}
+        Add to Cart
+      {% else %}
+        Sold Out
+      {% endif %}
+    </button>
+  {%- endform -%}
+</div>
+            </div>
+
+          </div>
+        {%- endfor -%}
+      {%- else -%}
+        {%- comment -%} ONBOARDING / EMPTY STATE {%- endcomment -%}
+        {%- for i in (1..product_limit) -%}
+          <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; padding: 16px; text-align: center;">
+            {{ 'product-apparel-1' | placeholder_svg_tag: 'width: 100%; height: 200px; background: #f1f5f9; border-radius: 8px;' }}
+            <p style="font-weight: 600; color: #0f172a; margin: 12px 0 4px;">Select a Collection</p>
+            <p style="color: #64748b; font-size: 14px; margin: 0;">$19.99</p>
+          </div>
+        {%- endfor -%}
+      {%- endif -%}
+    </div>
+
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Custom Featured Grid",
+  "settings": [
+    {
+      "type": "text",
+      "id": "title",
+      "label": "Heading",
+      "default": "Featured Collection"
+    },
+    {
+      "type": "collection",
+      "id": "collection",
+      "label": "Collection"
+    },
+    {
+      "type": "range",
+      "id": "products_to_show",
+      "min": 2,
+      "max": 12,
+      "step": 1,
+      "label": "Maximum Products to Show",
+      "default": 4
+    },
+    {
+      "type": "color",
+      "id": "bg_color",
+      "label": "Background Color",
+      "default": "#ffffff"
+    }
+  ],
+  "presets": [
+    {
+      "name": "Custom Featured Grid"
+    }
+  ]
+}
+{% endschema %}
